@@ -3,17 +3,77 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>echo-sonar</title>
-  <meta name="description" content="Deep-sea echolocation stealth puzzle: pilot a bathyscaphe through dark procedural canyons using limited sonar pings to reveal walls, pearls, and Leviathans.">
+  <title>Echo Sonar — Deep-Sea Echolocation Stealth</title>
+  <meta name="description" content="Pilot a bathyscaphe through dark procedural canyons using limited sonar pings to reveal walls, pearls, airlocks, and patrolling Leviathans.">
+  <meta name="theme-color" content="#041016">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='8' fill='%23041016'/%3E%3Ccircle cx='18' cy='18' r='12' fill='none' stroke='%233ef0c8' stroke-width='2' stroke-opacity='0.55'/%3E%3Ccircle cx='18' cy='18' r='6' fill='none' stroke='%233ef0c8' stroke-width='2'/%3E%3Ccircle cx='18' cy='18' r='2.5' fill='%23e89c4c'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>echo-sonar</h1>
-    <p id="tagline">Deep-sea echolocation stealth puzzle: pilot a bathyscaphe through dark procedural canyons using limited sonar pings to reveal walls, pearls, and Leviathans.</p>
-    <canvas id="stage" width="640" height="400" aria-label="app canvas"></canvas>
-    <p class="hint">Starter scaffold. Implementation in progress.</p>
+  <header class="sonar-bar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+        <circle cx="18" cy="18" r="15" fill="#071922" stroke="#e89c4c" stroke-width="1.8"/>
+        <circle cx="18" cy="18" r="9.5" fill="none" stroke="#3ef0c8" stroke-width="1.5" stroke-opacity="0.5"/>
+        <circle cx="18" cy="18" r="4" fill="#3ef0c8"/>
+        <line x1="18" y1="18" x2="29" y2="9" stroke="#3ef0c8" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>Echo Sonar</h1>
+        <p class="subtitle">Abyssal Bathyscaphe</p>
+      </div>
+    </div>
+    <div class="hud-pills" aria-live="polite">
+      <span class="pill brass">Depth <strong id="depth-val">1</strong></span>
+      <span class="pill">Pings <strong id="pings-val">6</strong></span>
+      <span class="pill">Pearls <strong id="pearls-val">0/3</strong></span>
+      <span class="pill">Hull <strong id="hull-val">3</strong></span>
+    </div>
+  </header>
+
+  <main class="helm">
+    <div class="viewport-card">
+      <canvas id="stage" width="540" height="540" tabindex="0" role="application"
+              aria-label="Dark deep-sea canyon grid. Use arrow keys or the D-pad below to move your bathyscaphe, and Space or the PING button to emit a sonar pulse."></canvas>
+      <p id="status" class="status" role="status" aria-live="polite">Tap PING to map the canyon walls, pearls, airlock, and Leviathans before moving.</p>
+    </div>
+
+    <section class="controls-grid" aria-label="Bathyscaphe navigation controls">
+      <div class="dpad">
+        <span class="spacer" aria-hidden="true"></span>
+        <button type="button" class="nav-btn" data-dir="up" aria-label="Move north">▲</button>
+        <span class="spacer" aria-hidden="true"></span>
+        <button type="button" class="nav-btn" data-dir="left" aria-label="Move west">◀</button>
+        <button type="button" class="ping-btn" id="btn-ping" aria-label="Emit sonar ping">PING</button>
+        <button type="button" class="nav-btn" data-dir="right" aria-label="Move east">▶</button>
+        <span class="spacer" aria-hidden="true"></span>
+        <button type="button" class="nav-btn" data-dir="down" aria-label="Move south">▼</button>
+        <span class="spacer" aria-hidden="true"></span>
+      </div>
+
+      <div class="side-actions">
+        <button type="button" class="btn" id="btn-restart" aria-label="Restart dive from depth 1">New Dive</button>
+        <button type="button" class="btn" id="btn-sound" aria-pressed="false" aria-label="Toggle sonar audio">SFX On</button>
+        <div class="legend">
+          <span><i class="swatch sub"></i>Sub</span>
+          <span><i class="swatch pearl"></i>Pearl (+1 Ping)</span>
+          <span><i class="swatch exit"></i>Airlock</span>
+          <span><i class="swatch foe"></i>Leviathan</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-bar" aria-label="Dive records">
+      <div class="stat"><span class="stat-k">Best Depth</span><strong id="st-best">1</strong></div>
+      <div class="stat"><span class="stat-k">Total Pearls</span><strong id="st-total">0</strong></div>
+      <button type="button" class="btn accent" id="btn-share">Share</button>
+    </section>
   </main>
+
+  <footer class="helm-foot">
+    <span>WASD / Arrows move &middot; Space pings &middot; Swipe canvas on touch screens &middot; Zero external assets.</span>
+  </footer>
+
   <script src="app.js"></script>
 </body>
 </html>
