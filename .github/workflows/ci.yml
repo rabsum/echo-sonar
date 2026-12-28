@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: test -f index.html && grep -qi '<title>' index.html && grep -qi 'viewport' index.html && grep -qi 'width=device-width' index.html && for f in *.js; do node --check "$f" || exit 1; done
+      - name: Install Blood Browser (mobile layout gate)
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL "https://github.com/context-dot-dev/blood-browser/releases/latest/download/blood-browser-linux-x64.gz" \
+            | gunzip > "$HOME/.local/bin/blood-browser"
+          chmod +x "$HOME/.local/bin/blood-browser"
+      - name: Mobile responsiveness check (viewport, overflow, font size, touch targets)
+        run: |
+          python3 - <<'PY'
+          import functools, http.server, json, os, re, subprocess, sys, threading
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          root = Path(".")
+          pages = [p for p in sorted(root.rglob("*.html")) if not (set(p.parts) & {".git", "node_modules", "vendor"})]
+          if not pages:
+              sys.exit("No HTML pages found")
+          errors = []
+          class VP(HTMLParser):
+              def __init__(self):
+                  super().__init__(); self.vp = None
+              def handle_starttag(self, tag, attrs):
+                  if tag == "meta":
+                      a = {k.lower(): (v or "") for k, v in attrs}
+                      if a.get("name", "").lower() == "viewport":
+                          self.vp = a.get("content", "")
+          for p in pages:
+              v = VP(); v.feed(p.read_text(encoding="utf-8", errors="replace"))
+              if not v.vp or "width=device-width" not in v.vp.replace(" ", "").lower():
+                  errors.append(f"{p}: missing viewport meta with width=device-width")
+
+          class Q(http.server.SimpleHTTPRequestHandler):
+              def log_message(self, *a): pass
+          srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Q, directory=str(root)))
+          port = srv.server_address[1]
+          threading.Thread(target=srv.serve_forever, daemon=True).start()
+          bb = os.path.expanduser("~/.local/bin/blood-browser")
+          js = (
+              "(() => { const de = document.documentElement; const vw = de.clientWidth;"
+              " const scrollW = Math.max(de.scrollWidth, document.body ? document.body.scrollWidth : 0);"
+              " const bf = document.body ? parseFloat(getComputedStyle(document.body).fontSize) || 16 : 16;"
+              " const smallH = [];"
+              " if (document.body) for (const el of document.body.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button]')) {"
+              "   const cs = getComputedStyle(el);"
+              "   if (cs.display==='none'||cs.visibility==='hidden'||cs.opacity==='0'||cs.pointerEvents==='none'||cs.clip==='rect(0px, 0px, 0px, 0px)') continue;"
+              "   if (el.tagName==='A'&&cs.display==='inline') continue;"
+              "   let t = el; if (el.tagName==='INPUT'&&(el.type==='checkbox'||el.type==='radio')) { const l=el.closest('label'); if(l) t=l; }"
+              "   const r = t.getBoundingClientRect();"
+              "   if (r.width===0||r.height===0||r.bottom<=0||r.right<=0) continue;"
+              "   if (r.height<40&&smallH.length<5) smallH.push(t.tagName.toLowerCase()+'('+Math.round(r.width)+'x'+Math.round(r.height)+')');"
+              " } return JSON.stringify({vw, scrollW, bf, smallH}); })()"
+          )
+          try:
+              targets = [p for p in pages if p.name.lower() in ("index.html", "index.htm")] or pages[:1]
+              for p in targets:
+                  url = f"http://127.0.0.1:{port}/{p.as_posix()}"
+                  for w, h in ((320, 740), (360, 740), (390, 740), (768, 740), (1280, 800)):
+                      r = subprocess.run([bb, "eval", "--viewport", f"{w}x{h}", "--settle-ms", "1000", "--script", js, url],
+                                         capture_output=True, text=True, check=True, timeout=45)
+                      val = r.stdout.strip()
+                      for _ in range(2):
+                          if isinstance(val, str): val = json.loads(val)
+                      if val["scrollW"] - val["vw"] > 2:
+                          errors.append(f"{p} at {w}px: horizontal overflow of {val['scrollW'] - val['vw']}px")
+                      if w < 768 and val["bf"] < 12:
+                          errors.append(f"{p} at {w}px: unreadable body font-size {val['bf']}px")
+                      if w < 768 and val["smallH"]:
+                          errors.append(f"{p} at {w}px: short controls (<40px): {', '.join(val['smallH'])}")
+          finally:
+              srv.shutdown(); srv.server_close()
+          if errors:
+              for e in errors: print("FAIL:", e)
+              sys.exit(1)
+          print("Responsive check PASSED at 320/360/390/768/1280px")
+          PY
